@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PyleaMUN ID Badge Creator - Bulk Upload</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Comfortaa', cursive; background-color: #f0f0f0; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 20px; box-sizing: border-box; }
+        .app-container { display: flex; flex-direction: column; gap: 20px; max-width: 1200px; width: 100%; align-items: center; }
+        .input-forms-wrapper { display: flex; flex-wrap: wrap; gap: 20px; width: 100%; justify-content: center; }
+        .input-form { background-color: #ffffff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); width: 100%; max-width: 450px; flex: 1 1 45%; min-width: 300px; }
+        .badge-container { width: 9cm; height: 13cm; background-color: #ffffff; border: 2px solid #008080; border-radius: 10px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 12px; box-sizing: border-box; overflow: hidden; position: relative; }
+        .badge-logo { width: 100px; height: 100px; object-fit: contain; position: absolute; top: 12px; left: 12px; }
+        .badge-program-logo { width: 100px; height: 100px; object-fit: contain; position: absolute; top: 12px; right: 12px; }
+        .badge-content { text-align: center; width: 100%; flex-grow: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding-top: 100px; }
+        .badge-name { font-size: 1.6em; font-weight: 700; color: #008080; margin-bottom: 4px; line-height: 1.1; }
+        .badge-role { font-size: 1.5em; font-weight: 700; color: #DAA520; margin-bottom: 8px; line-height: 1.1; }
+        .badge-footer { font-size: 1.2em; font-weight: 700; color: #008080; margin-top: 6px; }
+        .print-button { background-color: #008080; color: white; padding: 12px 20px; border-radius: 8px; font-weight: bold; width: 100%; max-width: 400px; margin-top: 10px; cursor: pointer; }
+        
+        @media screen { .badge-container { transform: scale(0.85); margin: 15px; } }
+        @media print {
+            body > *:not(#print-root) { display: none !important; }
+            #print-root { display: grid; grid-template-columns: repeat(2, 1fr); grid-column-gap: 0.8cm; grid-row-gap: 0.6cm; padding: 0.6cm 1cm; width: 21cm; height: 29.7cm; box-sizing: border-box; }
+            .badge-container { width: 9.2cm; height: 13.2cm; page-break-inside: avoid; transform: scale(1) !important; margin: 0 !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app-root" class="app-container">
+        <h2 class="text-3xl font-bold text-teal-700">PyleaMUN Badge Creator</h2>
+        
+        <div class="bg-white p-6 rounded-lg shadow-md w-full max-w-xl text-center">
+            <p class="mb-4 text-gray-600">Upload the "PyleaMUN Officer and Staff Contact Form" CSV responses.</p>
+            <input type="file" id="csvFile" accept=".csv" class="mb-4 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100">
+        </div>
+
+        <div id="formsContainer" class="input-forms-wrapper"></div>
+        <button type="button" onclick="printAllBadges()" class="print-button">Print All Badges (Save as PDF)</button>
+        
+        <h3 class="text-2xl font-bold text-teal-700 mt-8">Live Previews</h3>
+        <div id="previewsContainer" class="flex flex-wrap justify-center gap-4"></div>
+    </div>
+
+    <script>
+        let badgeData = [];
+
+        document.getElementById('csvFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                processData(event.target.result);
+            };
+            reader.readAsText(file);
+        });
+
+        function processData(csvText) {
+            const lines = csvText.split(/\r?\n/);
+            badgeData = [];
+            
+            for (let i = 1; i < lines.length; i++) {
+                if (lines[i].trim() === '') continue;
+                
+                // Simple CSV split (works since names don't usually contain commas)
+                const columns = lines[i].split(',');
+                
+                if (columns.length >= 3) {
+                    badgeData.push({
+                        // Mapping based on your Google Form CSV:
+                        // index 0: Timestamp (Ignored)
+                        // index 1: Full Name
+                        // index 2: Role
+                        name: columns[1].replace(/"/g, '').trim(), 
+                        role: columns[2].replace(/"/g, '').trim()
+                    });
+                }
+            }
+            renderInterface();
+        }
+
+        function renderInterface() {
+            const formsContainer = document.getElementById('formsContainer');
+            const previewsContainer = document.getElementById('previewsContainer');
+            formsContainer.innerHTML = '';
+            previewsContainer.innerHTML = '';
+
+            badgeData.forEach((data, index) => {
+                const formHtml = `
+                    <div class="input-form">
+                        <h3 class="font-bold text-teal-700 mb-2">Badge ${index + 1}</h3>
+                        <input type="text" value="${data.name}" oninput="updateData(${index}, 'name', this.value)" class="w-full p-2 mb-2 border rounded" placeholder="Name">
+                        <input type="text" value="${data.role}" oninput="updateData(${index}, 'role', this.value)" class="w-full p-2 border rounded" placeholder="Role">
+                    </div>`;
+                formsContainer.insertAdjacentHTML('beforeend', formHtml);
+
+                const previewHtml = `
+                    <div id="preview-${index}" class="badge-container">
+                        <img src="logo.png" alt="Logo" class="badge-logo">
+                        <img src="PyleaMUN Programme.png" alt="Prog" class="badge-program-logo">
+                        <div class="badge-content">
+                            <div class="badge-name">${data.name}</div>
+                            <div class="badge-role">${data.role}</div>
+                        </div>
+                        <div class="badge-footer">PyleaMUN</div>
+                    </div>`;
+                previewsContainer.insertAdjacentHTML('beforeend', previewHtml);
+            });
+        }
+
+        function updateData(index, field, value) {
+            badgeData[index][field] = value;
+            const preview = document.getElementById(`preview-${index}`);
+            if (field === 'name') preview.querySelector('.badge-name').textContent = value;
+            if (field === 'role') preview.querySelector('.badge-role').textContent = value;
+        }
+
+        function printAllBadges() {
+            const printRoot = document.createElement('div');
+            printRoot.id = 'print-root';
+            
+            badgeData.forEach((data) => {
+                const badge = document.createElement('div');
+                badge.className = 'badge-container';
+                badge.innerHTML = `
+                    <img src="logo.png" class="badge-logo">
+                    <img src="PyleaMUN Programme.png" class="badge-program-logo">
+                    <div class="badge-content">
+                        <div class="badge-name">${data.name}</div>
+                        <div class="badge-role">${data.role}</div>
+                    </div>
+                    <div class="badge-footer">PyleaMUN</div>
+                `;
+                printRoot.appendChild(badge);
+            });
+
+            const originalContent = document.body.innerHTML;
+            document.body.innerHTML = '';
+            document.body.appendChild(printRoot);
+            window.print();
+            location.reload(); 
+        }
+    </script>
+</body>
+</html>
